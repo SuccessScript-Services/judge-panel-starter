@@ -1,0 +1,292 @@
+{
+  "id": "JudgePanel000001",
+  "name": "Judge panel",
+  "nodes": [
+    {
+      "id": "f1899c9c-456e-5747-9418-e731a562a6a6",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "dbb28ac8-cf44-5ee9-9fea-4307d4cc7963",
+      "name": "Read votes",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "fileSelector": "/Users/Shared/recorder/judge-panel-starter/data/votes.csv",
+        "options": {}
+      }
+    },
+    {
+      "id": "3ef79506-5a5a-5014-9b56-cda936b26c9e",
+      "name": "Unpack votes",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "options": {}
+      }
+    },
+    {
+      "id": "0ecf99ff-b5c4-5c81-911f-927c4d79ac1c",
+      "name": "Votes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// The CSV gives text. Turn the number columns into numbers.\nconst numbers = ['round', 'vote', 'correct', 'vote_right'];\nreturn $input.all().map(({ json }) => ({\n  json: { ...json, ...Object.fromEntries(numbers.map(n => [n, Number(json[n])])) },\n}));\n"
+      }
+    },
+    {
+      "id": "c1529d19-5ec3-5f8a-a4d3-be77ef20a76b",
+      "name": "Accept or reject",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Adds up the votes and accepts an answer when it has enough.\nconst VOTE = 'vote';   // this column is added up\nconst NEEDED = 4;      // votes an answer needs\n\nconst answers = new Map();\nfor (const { json: row } of $input.all()) {\n  const a = answers.get(row.answer_id) ??\n    { answer_id: row.answer_id, round: Number(row.round), approved_by: '', votes: 0, correct: Number(row.correct) };\n  if (Number(row.vote) === 1) a.approved_by += row.judge;\n  a.votes += Number(row[VOTE]);\n  answers.set(row.answer_id, a);\n}\n\nreturn [...answers.values()].map(a => ({ json: {\n  ...a,\n  votes: Number(a.votes.toFixed(3)),\n  accepted: a.votes >= NEEDED ? 1 : 0,\n  decision: a.votes >= NEEDED ? 'accept' : 'reject',\n} }));\n"
+      }
+    },
+    {
+      "id": "b84e8b3e-f575-5e78-9f1a-96803fe1e975",
+      "name": "List as CSV",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1980,
+        -160
+      ],
+      "parameters": {
+        "options": {}
+      }
+    },
+    {
+      "id": "5946d84e-7886-5a33-90e9-d969274172f6",
+      "name": "Save list",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        2200,
+        -160
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "/Users/Shared/recorder/judge-panel-starter/final output 2.csv",
+        "options": {}
+      }
+    },
+    {
+      "id": "52866808-0637-5e73-9d48-26daba486ff9",
+      "name": "Rounds shown",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        1980,
+        120
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "3f28fced-5d24-53d2-b290-1ba8dc17caea",
+              "leftValue": "={{ $json.round }}",
+              "rightValue": 6,
+              "operator": {
+                "type": "number",
+                "operation": "lte"
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "78911f5b-d2d3-5100-af3d-a54efcac1926",
+      "name": "Accepted",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        2200,
+        120
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "fee3762b-87e6-5455-8771-9d7eb4518d73",
+              "leftValue": "={{ $json.accepted }}",
+              "rightValue": 1,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "1227ead6-607f-5b68-b3a3-06450eb1ac30",
+      "name": "Quality by round",
+      "type": "n8n-nodes-base.summarize",
+      "typeVersion": 1.1,
+      "position": [
+        2420,
+        120
+      ],
+      "parameters": {
+        "fieldsToSummarize": {
+          "values": [
+            {
+              "aggregation": "average",
+              "field": "correct"
+            },
+            {
+              "aggregation": "count",
+              "field": "answer_id"
+            }
+          ]
+        },
+        "fieldsToSplitBy": "round",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Read votes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read votes": {
+      "main": [
+        [
+          {
+            "node": "Unpack votes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unpack votes": {
+      "main": [
+        [
+          {
+            "node": "Votes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accept or reject": {
+      "main": [
+        [
+          {
+            "node": "List as CSV",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Rounds shown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List as CSV": {
+      "main": [
+        [
+          {
+            "node": "Save list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rounds shown": {
+      "main": [
+        [
+          {
+            "node": "Accepted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accepted": {
+      "main": [
+        [
+          {
+            "node": "Quality by round",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Votes": {
+      "main": [
+        [
+          {
+            "node": "Accept or reject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {}
+}
